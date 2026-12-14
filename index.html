@@ -10,10 +10,13 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#2b2140;color:#3a2a1c;font-family:'Jua',sans-serif;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body{display:flex;align-items:center;justify-content:center}
-#wrap{position:relative;width:min(100vw,56.25vh);aspect-ratio:9/16}
-@supports (height:100dvh){#wrap{width:min(100vw,56.25dvh)}}
-canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
-.panel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(30,20,50,.45)}
+#wrap{position:relative;width:min(100vw,calc((100vh - 96px) * .5625))}
+@supports (height:100dvh){#wrap{width:min(100vw,calc((100dvh - 96px) * .5625))}}
+#pad{display:flex;gap:10px;height:96px;padding:10px 10px calc(14px + env(safe-area-inset-bottom,0px))}
+#pad button{flex:1;margin:0;padding:0;font-size:34px}
+#pad button.on{transform:translateY(3px);box-shadow:0 1px 0 #3a2a1c;background:#f4a228}
+canvas{width:100%;aspect-ratio:9/16;display:block;image-rendering:pixelated}
+.panel{position:absolute;top:0;left:0;right:0;bottom:96px;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(30,20,50,.45)}
 .panel[hidden]{display:none}
 .box{width:100%;max-height:100%;overflow-y:auto;touch-action:pan-y;background:#fff7e6;border:4px solid #3a2a1c;box-shadow:0 6px 0 #3a2a1c;padding:16px;text-align:center}
 h1{margin:0 0 8px;font-size:40px;font-weight:400;color:#8a4b1f}
@@ -36,6 +39,10 @@ td:last-child{text-align:right}
 <body>
 <div id="wrap">
   <canvas id="game" width="360" height="640" aria-label="똥피하기 게임 화면"></canvas>
+  <div id="pad">
+    <button id="left" type="button" aria-label="왼쪽으로 이동">◀</button>
+    <button id="right" type="button" aria-label="오른쪽으로 이동">▶</button>
+  </div>
   <div id="top">
     <button id="mute" type="button" aria-label="소리 끄기">🔊</button>
     <button id="pause" type="button" aria-label="잠깐 멈추기">⏸</button>
@@ -45,7 +52,7 @@ td:last-child{text-align:right}
     <div class="box">
       <h1>💩 똥피하기</h1>
       <p>떨어지는 똥을 피해 오래 버티세요!</p>
-      <p>휴대폰: 화면 왼쪽·오른쪽 누르기<br>컴퓨터: 방향키 ← → (또는 A, D)</p>
+      <p>휴대폰: 아래 ◀ ▶ 버튼 (화면 좌우 눌러도 돼요)<br>컴퓨터: 방향키 ← → (또는 A, D)</p>
       <p>🛡️ 보호막 · ⏰ 느리게 · ⭐ 황금똥 +100점</p>
       <p id="bestText"></p>
       <button id="play" type="button">시작하기</button>
@@ -343,6 +350,14 @@ canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointer
 canvas.addEventListener('pointermove', e => { if (pointers.has(e.pointerId)) pointers.set(e.pointerId, side(e)); });
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
   canvas.addEventListener(type, e => pointers.delete(e.pointerId));
+
+for (const [id, dir] of [['left', -1], ['right', 1]]) {
+  const b = $(id);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); pointers.set(e.pointerId, dir); b.classList.add('on'); });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    b.addEventListener(type, e => { pointers.delete(e.pointerId); b.classList.remove('on'); });
+}
+addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 
 // ---------- 진행 ----------
 let state = newState(), mode = 'start', best = Number(store.get('poop-best')) || 0;
