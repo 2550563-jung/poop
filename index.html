@@ -30,6 +30,7 @@ button.sub{background:#cfe9ff}
 button:active{transform:translateY(3px);box-shadow:0 1px 0 #3a2a1c}
 button:disabled{opacity:.55;cursor:default}
 input{width:100%;margin-top:8px;text-align:center;background:#fff;user-select:text;-webkit-user-select:text}
+#nick{display:block;margin-top:8px;font-size:18px}
 table{width:100%;border-collapse:collapse;font-size:16px}
 td{padding:5px 2px;border-bottom:2px dashed #d9c29a}
 td:first-child{width:3em}
@@ -76,7 +77,7 @@ td:last-child{text-align:right}
       <h2>앗, 맞았다!</h2>
       <p id="result"></p>
       <form id="form">
-        <input id="nick" maxlength="10" placeholder="별명 (2~10글자)" aria-label="별명" autocomplete="off">
+        <span id="nick"></span>
         <button id="send" type="submit">랭킹에 올리기</button>
       </form>
       <p id="sendMsg" role="status"></p>
@@ -199,8 +200,16 @@ function step(s, dt, input, rand = Math.random) {
 }
 </script>
 
+<script src="https://2550563-jung.github.io/game/hub.js"></script>
 <script>
 // 온라인 랭킹 (공개용 키만 사용)
+// 랭킹은 게임 모음 계정으로만 올려요 (이름이 겹치지 않게)
+const LOGIN = 'https://2550563-jung.github.io/game/account.html';
+function showWho() {
+  const u = window.Hub && Hub.user();
+  $('nick').textContent = u ? `👤 ${u.name}` : '로그인하면 랭킹에 올릴 수 있어요';
+  $('send').textContent = u ? '랭킹에 올리기' : '로그인하러 가기';
+}
 const API = 'https://nkeeayhodmauifevmaga.supabase.co/rest/v1/poop_scores';
 const KEY = 'sb_publishable_u7M3MApb_n-h-5gAUe4rTg_fN2kj4yW';
 
@@ -385,7 +394,7 @@ function end() {
   result = { score, seconds: Math.floor(state.t), sent: false };
   $('result').textContent = `${score}점 · ${result.seconds}초 버팀` + (isNew ? ' · 🎉 새 기록!' : '');
   $('send').disabled = false; $('sendMsg').textContent = '';
-  $('nick').value = store.get('poop-nick') || '';
+  showWho();
   show('over');
 }
 function togglePause() {
@@ -447,16 +456,14 @@ $('form').addEventListener('submit', async e => {
   e.preventDefault();
   const run = result;
   if (!run || run.sent) return;
-  const nickname = $('nick').value.trim();
-  if (nickname.length < 2) { $('sendMsg').textContent = '별명을 2글자 이상 써 주세요.'; return; }
+  if (!(window.Hub && Hub.user())) { location.href = LOGIN; return; }
   run.sent = true; $('send').disabled = true; $('sendMsg').textContent = '올리는 중…';
   try {
-    await api('', { method: 'POST', body: JSON.stringify({ nickname, score: run.score, seconds: run.seconds }) });
-    store.set('poop-nick', nickname);
-    if (run === result) $('sendMsg').textContent = '랭킹에 올렸어요!';
-  } catch {
+    const r = await Hub.legacySubmit('poop', run.score, { seconds: run.seconds });
+    if (run === result) $('sendMsg').textContent = '랭킹에 올렸어요!' + (r && r.reward ? ` 💰 +${r.reward} 골드` : '');
+  } catch (err) {
     run.sent = false;
-    if (run === result) { $('send').disabled = false; $('sendMsg').textContent = '올리지 못했어요. 다시 눌러 주세요.'; }
+    if (run === result) { $('send').disabled = false; $('sendMsg').textContent = (err && err.message) || '올리지 못했어요. 다시 눌러 주세요.'; }
   }
 });
 
